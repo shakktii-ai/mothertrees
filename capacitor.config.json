@@ -1,0 +1,16 @@
+{
+  "appId": "in.gov.mahaforest.mothertree",
+  "appName": "Mother Tree MH",
+  "webDir": "capacitor-www",
+  "server": {
+    "url": "https://mothertrees.vercel.app",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}
