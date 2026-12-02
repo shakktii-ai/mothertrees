@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { TreePine, Mail, Lock, Languages, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { useLang } from '@/i18n/LanguageContext';
+import PwaInstallButton from '@/components/PwaInstallButton';
 
 export default function LoginPage() {
   const { refreshUser } = useAuth();
@@ -123,10 +124,13 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
-            {lang === 'mr'
-              ? 'नवीन खात्यासाठी किंवा रोलसाठी State Administrator शी संपर्क साधा.'
-              : 'Accounts and roles are provisioned directly by the State Administrator.'}
+          <div className="border-t border-slate-100 pt-4 space-y-3 text-center text-xs text-slate-500">
+            <PwaInstallButton fullWidth />
+            <div>
+              {lang === 'mr'
+                ? 'नवीन खात्यासाठी किंवा रोलसाठी State Administrator शी संपर्क साधा.'
+                : 'Accounts and roles are provisioned directly by the State Administrator.'}
+            </div>
           </div>
         </div>
       </div>

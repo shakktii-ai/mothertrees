@@ -28,17 +28,15 @@ import {
   Wifi,
   WifiOff,
   Languages,
-  Download,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { useLang } from '@/i18n/LanguageContext';
-import { usePwa } from '@/components/PwaProvider';
+import PwaInstallButton from '@/components/PwaInstallButton';
 import { getOfflineQueue, syncOfflineQueue } from '@/lib/offlineQueue';
 
 export default function AppShell({ children }) {
   const { user, loading, logout } = useAuth();
   const { lang, toggleLang, t } = useLang();
-  const { canInstall, promptInstall } = usePwa();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -230,16 +228,7 @@ export default function AppShell({ children }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {canInstall && (
-              <button
-                type="button"
-                onClick={promptInstall}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-forest-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-forest-800"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>{lang === 'mr' ? 'अ‍ॅप इन्स्टॉल करा' : 'Install App'}</span>
-              </button>
-            )}
+            <PwaInstallButton />
 
             {/* Online/Offline Pill */}
             <button
@@ -420,7 +409,10 @@ export default function AppShell({ children }) {
       )}
 
       {/* Mobile Bottom Navigation */}
-      <nav className="no-print fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white py-1.5 lg:hidden">
+      <nav
+        className="no-print fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white pt-1.5 lg:hidden"
+        style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
+      >
         <Link
           href="/"
           className={`flex min-h-[44px] flex-col items-center justify-center px-3 text-[11px] font-medium ${
