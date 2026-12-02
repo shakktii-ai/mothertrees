@@ -1,0 +1,14 @@
+# MongoDB Connection (MongoDB Atlas India region recommended for production)
+MONGODB_URI=mongodb://teamarcallusionconsulting_db_user:rVl6s13UPSCpaYNj@ac-0nnwco0-shard-00-00.ehqmc2n.mongodb.net:27017,ac-0nnwco0-shard-00-01.ehqmc2n.mongodb.net:27017,ac-0nnwco0-shard-00-02.ehqmc2n.mongodb.net:27017/mothertrees?ssl=true&replicaSet=atlas-3ba33i-shard-0&authSource=admin
+
+# JWT Session Secret (use a strong 32+ char random string in production)
+JWT_SECRET=replace-with-a-strong-32-character-secret-key
+
+# Cloudinary Media Storage (Required for tree photo uploads on Vercel)
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# Optional: Google Cloud Translation API Key for dynamic text (remarks/localities)
+# If omitted, built-in dictionary handles UI/species and MyMemory fallback handles dynamic notes
+GOOGLE_TRANSLATE_API_KEY=
