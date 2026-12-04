@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { cacheReferenceData } from '@/lib/offlineQueue';
+import { cacheReferenceData, getCachedReferenceData } from '@/lib/offlineQueue';
 
 const AuthContext = createContext({
   user: null,
@@ -33,7 +33,17 @@ export function AuthProvider({ children }) {
         setUser(null);
       }
     } catch {
-      // keep existing state when offline
+      // Offline cold-start fallback: restore last authenticated user & rules from IndexedDB
+      try {
+        const [cachedUser, cachedThresholds] = await Promise.all([
+          getCachedReferenceData('current_user'),
+          getCachedReferenceData('thresholds'),
+        ]);
+        if (cachedUser) setUser(cachedUser);
+        if (cachedThresholds) setThresholds(cachedThresholds);
+      } catch {
+        // ignore
+      }
     } finally {
       setLoading(false);
     }
@@ -44,7 +54,12 @@ export function AuthProvider({ children }) {
   }, [refreshUser]);
 
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore offline
+    }
+    cacheReferenceData('current_user', null).catch(() => {});
     setUser(null);
     router.push('/login');
   };

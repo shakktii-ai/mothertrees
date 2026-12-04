@@ -4,7 +4,11 @@ import { useEffect, useState } from 'react';
 import { Sprout, Save } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/components/AuthContext';
-import { enqueueOfflineRecord } from '@/lib/offlineQueue';
+import {
+  cacheReferenceData,
+  enqueueOfflineRecord,
+  getCachedReferenceData,
+} from '@/lib/offlineQueue';
 
 export default function SaplingReportingPage() {
   const { user } = useAuth();
@@ -20,11 +24,22 @@ export default function SaplingReportingPage() {
   const [err, setErr] = useState('');
 
   const load = async () => {
-    const res = await fetch('/api/saplings');
-    if (res.ok) {
-      const d = await res.json();
-      setIssues(d.issues || []);
-      setReports(d.reports || []);
+    try {
+      const res = await fetch('/api/saplings');
+      if (res.ok) {
+        const d = await res.json();
+        setIssues(d.issues || []);
+        setReports(d.reports || []);
+        cacheReferenceData('sapling_issues', d.issues || []).catch(() => {});
+        cacheReferenceData('sapling_reports', d.reports || []).catch(() => {});
+      }
+    } catch {
+      const [ci, cr] = await Promise.all([
+        getCachedReferenceData('sapling_issues'),
+        getCachedReferenceData('sapling_reports'),
+      ]);
+      if (ci) setIssues(ci);
+      if (cr) setReports(cr);
     }
   };
 
@@ -34,7 +49,7 @@ export default function SaplingReportingPage() {
 
   const canReport =
     user?.status === 'APPROVED' &&
-    ['BEAT_GUARD', 'FORESTER', 'RFO', 'DCF'].includes(user?.role);
+    ['BEAT_GUARD', 'FORESTER', 'RFO', 'DCF', 'ADMIN'].includes(user?.role);
 
   const handleSaveOffline = async () => {
     setErr('');

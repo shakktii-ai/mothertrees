@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { PackageCheck, Save, AlertTriangle } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import SpeciesBadge from '@/components/SpeciesBadge';
-import { enqueueOfflineRecord } from '@/lib/offlineQueue';
+import {
+  cacheReferenceData,
+  enqueueOfflineRecord,
+  getCachedReferenceData,
+} from '@/lib/offlineQueue';
 
 function SeedCollectInner() {
   const router = useRouter();
@@ -31,8 +35,15 @@ function SeedCollectInner() {
   useEffect(() => {
     fetch('/api/trees?status=APPROVED')
       .then((r) => r.json())
-      .then((d) => setApprovedTrees(d.trees || []))
-      .catch(() => {});
+      .then((d) => {
+        const list = d.trees || [];
+        setApprovedTrees(list);
+        cacheReferenceData('approved_trees', list).catch(() => {});
+      })
+      .catch(async () => {
+        const cached = await getCachedReferenceData('approved_trees');
+        if (cached) setApprovedTrees(cached);
+      });
   }, []);
 
   useEffect(() => {

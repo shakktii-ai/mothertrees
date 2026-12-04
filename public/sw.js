@@ -1,6 +1,11 @@
-const CACHE_NAME = 'mts-pwa-v1';
+const CACHE_NAME = 'mts-pwa-v2';
 const STATIC_ASSETS = [
   '/offline',
+  '/trees/capture',
+  '/trees',
+  '/seeds/collect',
+  '/saplings',
+  '/sync',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
@@ -16,12 +21,16 @@ const CACHEABLE_READ_API_PREFIXES = [
   '/api/reminders',
   '/api/nurseries',
   '/api/seeds/lots',
+  '/api/saplings',
+  '/api/dashboard',
   '/api/thresholds',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)))
+    )
   );
   self.skipWaiting();
 });
