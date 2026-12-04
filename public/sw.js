@@ -1,5 +1,5 @@
-const CACHE_NAME = 'mts-pwa-v3';
-const STATIC_ASSETS = [
+const CACHE_NAME = 'mts-pwa-v4';
+const PRECACHE_ROUTES = [
   '/',
   '/offline',
   '/login',
@@ -9,13 +9,13 @@ const STATIC_ASSETS = [
   '/reminders',
   '/seeds',
   '/seeds/collect',
-  '/seeds/issue',
-  '/nurseries',
   '/saplings',
-  '/reports',
   '/sync',
   '/profile',
   '/admin/species',
+];
+
+const STATIC_ASSETS = [
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
@@ -49,12 +49,54 @@ function offlineJsonResponse() {
   );
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)))
-    )
+function extractNextStaticAssets(html) {
+  const found = new Set();
+  const regex = /(?:src|href)=["']([^"']*\/_next\/static\/[^"']+)["']/g;
+  let match;
+  while ((match = regex.exec(html)) !== null) {
+    found.add(match[1].replace(/&amp;/g, '&'));
+  }
+  return Array.from(found);
+}
+
+async function precacheRoutesAndChunks() {
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.allSettled(STATIC_ASSETS.map((u) => cache.add(u)));
+
+  const assetUrls = new Set();
+  await Promise.allSettled(
+    PRECACHE_ROUTES.map(async (route) => {
+      try {
+        const res = await fetch(route, { credentials: 'same-origin' });
+        if (res.ok) {
+          const html = await res.clone().text();
+          await cache.put(route, res);
+          for (const assetUrl of extractNextStaticAssets(html)) {
+            assetUrls.add(assetUrl);
+          }
+        }
+      } catch {
+        // skip route on transient error
+      }
+    })
   );
+
+  await Promise.allSettled(
+    Array.from(assetUrls).map(async (assetUrl) => {
+      try {
+        const existing = await cache.match(assetUrl);
+        if (!existing) {
+          await cache.add(assetUrl);
+        }
+      } catch {
+        // skip
+      }
+    })
+  );
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(precacheRoutesAndChunks());
   self.skipWaiting();
 });
 
@@ -102,7 +144,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first / stale-while-revalidate for Next.js static chunks, icons, and OSM map tiles
+  // Cache-first for Next.js static JS/CSS chunks, icons, and OSM map tiles
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icon') ||
@@ -110,23 +152,27 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('tile.openstreetmap.org')
   ) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return res;
-          })
-          .catch(() => cached || new Response('', { status: 504 }));
-        return cached || networkFetch;
+      caches.match(request).then(async (cached) => {
+        if (cached) return cached;
+        const looseCached = await caches.match(request, { ignoreSearch: true });
+        if (looseCached) return looseCached;
+
+        try {
+          const res = await fetch(request);
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        } catch {
+          return new Response('', { status: 504 });
+        }
       })
     );
     return;
   }
 
-  // Handle Next.js RSC client navigation requests (?_rsc=...) so <Link> navigation works offline
+  // Handle Next.js RSC client navigation requests (?_rsc=...)
   const isRsc = request.headers.get('RSC') === '1' || url.searchParams.has('_rsc');
   if (url.origin === self.location.origin && isRsc) {
     event.respondWith(
@@ -139,9 +185,10 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(async () => {
-          const cachedRsc = await caches.match(request);
-          if (cachedRsc) return cachedRsc;
-          return new Response('', { status: 503 });
+          const cachedRsc =
+            (await caches.match(request)) ||
+            (await caches.match(request, { ignoreSearch: true }));
+          return cachedRsc || new Response('', { status: 503 });
         })
     );
     return;

@@ -18,7 +18,28 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
+  const restoreFromIndexedDb = useCallback(async () => {
+    try {
+      const [cachedUser, cachedThresholds] = await Promise.all([
+        getCachedReferenceData('current_user'),
+        getCachedReferenceData('thresholds'),
+      ]);
+      if (cachedUser) setUser(cachedUser);
+      if (cachedThresholds) setThresholds(cachedThresholds);
+      return Boolean(cachedUser);
+    } catch {
+      return false;
+    }
+  }, []);
+
   const refreshUser = useCallback(async () => {
+    // Load cached user immediately if offline so cold-start never redirects to /login
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      await restoreFromIndexedDb();
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await fetch('/api/auth/me', { cache: 'no-store' });
       if (res.ok) {
@@ -28,26 +49,21 @@ export function AuthProvider({ children }) {
         if (data.user) {
           cacheReferenceData('current_user', data.user).catch(() => {});
           cacheReferenceData('thresholds', data.thresholds).catch(() => {});
+        } else {
+          cacheReferenceData('current_user', null).catch(() => {});
         }
-      } else {
+      } else if (res.status === 401 || res.status === 403) {
         setUser(null);
+        cacheReferenceData('current_user', null).catch(() => {});
+      } else {
+        await restoreFromIndexedDb();
       }
     } catch {
-      // Offline cold-start fallback: restore last authenticated user & rules from IndexedDB
-      try {
-        const [cachedUser, cachedThresholds] = await Promise.all([
-          getCachedReferenceData('current_user'),
-          getCachedReferenceData('thresholds'),
-        ]);
-        if (cachedUser) setUser(cachedUser);
-        if (cachedThresholds) setThresholds(cachedThresholds);
-      } catch {
-        // ignore
-      }
+      await restoreFromIndexedDb();
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [restoreFromIndexedDb]);
 
   useEffect(() => {
     refreshUser();

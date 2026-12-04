@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { WifiOff, Camera, CloudUpload, Home } from 'lucide-react';
 
 export default function OfflineFallbackPage() {
@@ -17,15 +16,15 @@ export default function OfflineFallbackPage() {
           </p>
         </div>
         <div className="flex flex-col gap-2.5">
-          <Link href="/trees/capture" className="btn-primary w-full">
+          <a href="/trees/capture" className="btn-primary w-full">
             <Camera className="h-4 w-4" /> Tag Mother Tree (Offline Draft)
-          </Link>
-          <Link href="/sync" className="btn-secondary w-full">
+          </a>
+          <a href="/sync" className="btn-secondary w-full">
             <CloudUpload className="h-4 w-4" /> Open Offline Sync Queue
-          </Link>
-          <Link href="/" className="btn-secondary w-full">
+          </a>
+          <a href="/" className="btn-secondary w-full">
             <Home className="h-4 w-4" /> Try Dashboard Again
-          </Link>
+          </a>
         </div>
       </div>
     </div>

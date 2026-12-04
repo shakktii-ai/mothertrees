@@ -200,6 +200,14 @@ export default function AppShell({ children }) {
 
   const isActive = (href) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
+  const handleNavClick = (e, href, closeDrawer = false) => {
+    if (closeDrawer) setMobileMenuOpen(false);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      e.preventDefault();
+      window.location.assign(href);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#f7faf7] text-slate-900 pb-20 lg:pb-0">
       {/* Top Header */}
@@ -313,6 +321,7 @@ export default function AppShell({ children }) {
                         <Link
                           key={item.href}
                           href={item.href}
+                          onClick={(e) => handleNavClick(e, item.href)}
                           className={`flex min-h-[42px] items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition ${
                             active
                               ? 'bg-forest-50 text-forest-800 font-semibold border border-forest-200'
@@ -382,7 +391,7 @@ export default function AppShell({ children }) {
                           <Link
                             key={item.href}
                             href={item.href}
-                            onClick={() => setMobileMenuOpen(false)}
+                            onClick={(e) => handleNavClick(e, item.href, true)}
                             className={`flex min-h-[44px] items-center justify-between rounded-xl px-3 py-2 text-sm font-medium ${
                               active ? 'bg-forest-50 text-forest-800 font-semibold' : 'text-slate-700'
                             }`}
@@ -415,6 +424,7 @@ export default function AppShell({ children }) {
       >
         <Link
           href="/"
+          onClick={(e) => handleNavClick(e, '/')}
           className={`flex min-h-[44px] flex-col items-center justify-center px-3 text-[11px] font-medium ${
             pathname === '/' ? 'text-forest-700 font-bold' : 'text-slate-600'
           }`}
@@ -422,9 +432,10 @@ export default function AppShell({ children }) {
           <LayoutDashboard className="h-5 w-5" />
           <span>{t.nav.dashboard}</span>
         </Link>
-        {approved && ['BEAT_GUARD', 'FORESTER', 'RFO'].includes(role) ? (
+        {approved && ['BEAT_GUARD', 'FORESTER', 'RFO', 'ADMIN'].includes(role) ? (
           <Link
             href="/trees/capture"
+            onClick={(e) => handleNavClick(e, '/trees/capture')}
             className={`flex min-h-[44px] flex-col items-center justify-center px-3 text-[11px] font-medium ${
               pathname.startsWith('/trees/capture') ? 'text-forest-700 font-bold' : 'text-slate-600'
             }`}
@@ -435,6 +446,7 @@ export default function AppShell({ children }) {
         ) : (
           <Link
             href="/trees"
+            onClick={(e) => handleNavClick(e, '/trees')}
             className={`flex min-h-[44px] flex-col items-center justify-center px-3 text-[11px] font-medium ${
               pathname.startsWith('/trees') ? 'text-forest-700 font-bold' : 'text-slate-600'
             }`}
@@ -445,6 +457,7 @@ export default function AppShell({ children }) {
         )}
         <Link
           href="/reminders"
+          onClick={(e) => handleNavClick(e, '/reminders')}
           className={`flex min-h-[44px] flex-col items-center justify-center px-3 text-[11px] font-medium ${
             pathname.startsWith('/reminders') ? 'text-forest-700 font-bold' : 'text-slate-600'
           }`}
@@ -453,13 +466,14 @@ export default function AppShell({ children }) {
           <span>{lang === 'mr' ? 'दिनदर्शिका' : 'Calendar'}</span>
         </Link>
         <Link
-          href="/map"
+          href="/sync"
+          onClick={(e) => handleNavClick(e, '/sync')}
           className={`flex min-h-[44px] flex-col items-center justify-center px-3 text-[11px] font-medium ${
-            pathname.startsWith('/map') ? 'text-forest-700 font-bold' : 'text-slate-600'
+            pathname.startsWith('/sync') ? 'text-forest-700 font-bold' : 'text-slate-600'
           }`}
         >
-          <MapIcon className="h-5 w-5" />
-          <span>{lang === 'mr' ? 'नकाशा' : 'Map'}</span>
+          <CloudUpload className="h-5 w-5" />
+          <span>{lang === 'mr' ? 'सिंक' : 'Sync'}</span>
         </Link>
       </nav>
     </div>

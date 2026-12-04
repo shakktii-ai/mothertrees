@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { AlertTriangle, RefreshCw, CloudUpload, Home } from 'lucide-react';
 
 export default function AppError({ error, reset }) {
@@ -17,15 +16,25 @@ export default function AppError({ error, reset }) {
           {error?.message || 'Check your internet connection or use offline field capture.'}
         </p>
         <div className="flex flex-col gap-2">
-          <button type="button" onClick={() => reset()} className="btn-primary w-full">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') window.location.reload();
+              else reset();
+            }}
+            className="btn-primary w-full"
+          >
             <RefreshCw className="h-4 w-4" /> Retry Page
           </button>
-          <Link href="/sync" className="btn-secondary w-full">
+          <a href="/trees/capture" className="btn-secondary w-full">
+            Tag Mother Tree (Offline)
+          </a>
+          <a href="/sync" className="btn-secondary w-full">
             <CloudUpload className="h-4 w-4" /> Open Offline Queue
-          </Link>
-          <Link href="/" className="btn-secondary w-full">
+          </a>
+          <a href="/" className="btn-secondary w-full">
             <Home className="h-4 w-4" /> Go to Dashboard
-          </Link>
+          </a>
         </div>
       </div>
     </div>
