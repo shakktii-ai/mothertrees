@@ -23,6 +23,8 @@ export default function UserApprovalsPage() {
         setUsers(data.users || []);
         setAcfFallback(Boolean(data.acfFallbackApprover));
       }
+    } catch {
+      // offline fallback
     } finally {
       setLoading(false);
     }

@@ -21,7 +21,19 @@ import SpeciesBadge from '@/components/SpeciesBadge';
 import { useAuth } from '@/components/AuthContext';
 import { useLang } from '@/i18n/LanguageContext';
 
-const LeafletMap = dynamic(() => import('@/components/LeafletMap'), { ssr: false });
+const LeafletMap = dynamic(
+  () =>
+    import('@/components/LeafletMap').catch(() => {
+      return function OfflineMapFallback() {
+        return (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
+            Map layer unavailable offline.
+          </div>
+        );
+      };
+    }),
+  { ssr: false }
+);
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -74,6 +86,8 @@ export default function DashboardPage() {
         const sd = await spRes.json();
         setSpeciesList(sd.species || []);
       }
+    } catch {
+      // Offline fallback: keep cached/existing state without crashing
     } finally {
       setLoading(false);
     }

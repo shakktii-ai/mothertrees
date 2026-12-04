@@ -12,7 +12,19 @@ import TranslateButton from '@/components/TranslateButton';
 import QrCodeCanvas from '@/components/QrCodeCanvas';
 import { useAuth } from '@/components/AuthContext';
 
-const LeafletMap = dynamic(() => import('@/components/LeafletMap'), { ssr: false });
+const LeafletMap = dynamic(
+  () =>
+    import('@/components/LeafletMap').catch(() => {
+      return function OfflineMapFallback() {
+        return (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
+            Map unavailable offline.
+          </div>
+        );
+      };
+    }),
+  { ssr: false }
+);
 
 export default function TreeDetailPage() {
   const { id } = useParams();

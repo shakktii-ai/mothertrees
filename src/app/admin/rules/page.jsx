@@ -35,7 +35,8 @@ export default function RulesThresholdAdminPage() {
       .then((d) => {
         if (d.effective) setForm(d.effective);
         if (d.auditLogs) setAuditLogs(d.auditLogs);
-      });
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {

@@ -27,6 +27,8 @@ export default function TreesRegisterPage() {
       const res = await fetch(`/api/trees?${params.toString()}`);
       const data = await res.json();
       if (res.ok) setTrees(data.trees || []);
+    } catch {
+      // keep cached/empty state offline
     } finally {
       setLoading(false);
     }

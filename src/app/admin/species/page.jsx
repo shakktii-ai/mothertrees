@@ -35,6 +35,8 @@ export default function SpeciesMasterPage() {
         `/api/species?includeInactive=true&q=${encodeURIComponent(query)}`
       );
       if (res.ok) setSpecies((await res.json()).species || []);
+    } catch {
+      // offline fallback
     } finally {
       setLoading(false);
     }

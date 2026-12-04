@@ -13,12 +13,14 @@ export default function ReportsAndExportsPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/trees?status=APPROVED').then((r) => r.json()),
-      fetch('/api/dashboard').then((r) => r.json()),
-    ]).then(([t, d]) => {
-      setTrees(t.trees || []);
-      setDash(d);
-    });
+      fetch('/api/trees?status=APPROVED').then((r) => r.json()).catch(() => ({})),
+      fetch('/api/dashboard').then((r) => r.json()).catch(() => null),
+    ])
+      .then(([t, d]) => {
+        setTrees(t?.trees || []);
+        if (d && !d.offline) setDash(d);
+      })
+      .catch(() => {});
   }, []);
 
   const generateMonthlyPdf = () => {

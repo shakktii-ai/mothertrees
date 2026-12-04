@@ -22,6 +22,8 @@ export default function RfoVerifyQueuePage() {
       const res = await fetch('/api/trees?status=TAGGED');
       const data = await res.json();
       if (res.ok) setTrees(data.trees || []);
+    } catch {
+      // offline fallback
     } finally {
       setLoading(false);
     }

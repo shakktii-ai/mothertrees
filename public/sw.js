@@ -1,11 +1,21 @@
-const CACHE_NAME = 'mts-pwa-v2';
+const CACHE_NAME = 'mts-pwa-v3';
 const STATIC_ASSETS = [
+  '/',
   '/offline',
-  '/trees/capture',
+  '/login',
   '/trees',
+  '/trees/capture',
+  '/map',
+  '/reminders',
+  '/seeds',
   '/seeds/collect',
+  '/seeds/issue',
+  '/nurseries',
   '/saplings',
+  '/reports',
   '/sync',
+  '/profile',
+  '/admin/species',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
@@ -21,10 +31,23 @@ const CACHEABLE_READ_API_PREFIXES = [
   '/api/reminders',
   '/api/nurseries',
   '/api/seeds/lots',
+  '/api/seeds/issues',
   '/api/saplings',
   '/api/dashboard',
   '/api/thresholds',
+  '/api/users/approvals',
+  '/api/admin/users',
 ];
+
+function offlineJsonResponse() {
+  return new Response(
+    JSON.stringify({ offline: true, error: 'You are offline. Showing cached data if available.' }),
+    {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    }
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -57,7 +80,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with cache fallback for read-only reference/list APIs
+  // Network-first with cache fallback (and safe 503 JSON fallback) for read APIs
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
     const canCacheApi = CACHEABLE_READ_API_PREFIXES.some((p) => url.pathname.startsWith(p));
     if (!canCacheApi) return;
@@ -71,12 +94,15 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(request))
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached || offlineJsonResponse();
+        })
     );
     return;
   }
 
-  // Stale-while-revalidate for Next.js static bundles, icons, and OSM map tiles
+  // Cache-first / stale-while-revalidate for Next.js static chunks, icons, and OSM map tiles
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icon') ||
@@ -93,14 +119,35 @@ self.addEventListener('fetch', (event) => {
             }
             return res;
           })
-          .catch(() => cached);
+          .catch(() => cached || new Response('', { status: 504 }));
         return cached || networkFetch;
       })
     );
     return;
   }
 
-  // Network-first for page navigations with offline fallback
+  // Handle Next.js RSC client navigation requests (?_rsc=...) so <Link> navigation works offline
+  const isRsc = request.headers.get('RSC') === '1' || url.searchParams.has('_rsc');
+  if (url.origin === self.location.origin && isRsc) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cachedRsc = await caches.match(request);
+          if (cachedRsc) return cachedRsc;
+          return new Response('', { status: 503 });
+        })
+    );
+    return;
+  }
+
+  // Network-first for full HTML page navigations with cached page -> /offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -112,7 +159,8 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(async () => {
-          const cachedPage = await caches.match(request);
+          const cachedPage =
+            (await caches.match(request)) || (await caches.match(url.pathname));
           return cachedPage || caches.match('/offline');
         })
     );

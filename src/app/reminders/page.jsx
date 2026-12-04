@@ -20,7 +20,10 @@ export default function RemindersCalendarPage() {
   useEffect(() => {
     fetch('/api/reminders')
       .then((r) => r.json())
-      .then((d) => setData(d))
+      .then((d) => {
+        if (d && !d.offline) setData(d);
+      })
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 

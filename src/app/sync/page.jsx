@@ -15,8 +15,12 @@ export default function OfflineSyncPage() {
   const [summary, setSummary] = useState('');
 
   const load = async () => {
-    const q = await getOfflineQueue();
-    setItems(q);
+    try {
+      const q = await getOfflineQueue();
+      setItems(q);
+    } catch {
+      setItems([]);
+    }
   };
 
   useEffect(() => {

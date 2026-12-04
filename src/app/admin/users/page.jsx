@@ -40,6 +40,8 @@ export default function AdminUsersPage() {
       if (roleFilter) params.set('role', roleFilter);
       const res = await fetch(`/api/admin/users?${params.toString()}`);
       if (res.ok) setUsers((await res.json()).users || []);
+    } catch {
+      // offline fallback
     } finally {
       setLoading(false);
     }

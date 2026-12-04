@@ -23,8 +23,12 @@ export default function NurseriesDirectoryPage() {
   const [err, setErr] = useState('');
 
   const load = async () => {
-    const res = await fetch('/api/nurseries');
-    if (res.ok) setNurseries((await res.json()).nurseries || []);
+    try {
+      const res = await fetch('/api/nurseries');
+      if (res.ok) setNurseries((await res.json()).nurseries || []);
+    } catch {
+      // offline fallback
+    }
   };
 
   useEffect(() => {

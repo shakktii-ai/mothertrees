@@ -5,7 +5,19 @@ import dynamic from 'next/dynamic';
 import AppShell from '@/components/AppShell';
 import { useLang } from '@/i18n/LanguageContext';
 
-const LeafletMap = dynamic(() => import('@/components/LeafletMap'), { ssr: false });
+const LeafletMap = dynamic(
+  () =>
+    import('@/components/LeafletMap').catch(() => {
+      return function OfflineMapFallback() {
+        return (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
+            Map view unavailable offline.
+          </div>
+        );
+      };
+    }),
+  { ssr: false }
+);
 
 export default function GeographyMapPage() {
   const { t } = useLang();
@@ -26,31 +38,33 @@ export default function GeographyMapPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/boundaries').then((r) => r.json()),
-      fetch('/api/trees').then((r) => r.json()),
-      fetch('/api/nurseries').then((r) => r.json()),
-      fetch('/api/reminders').then((r) => r.json()),
-      fetch('/api/seeds/lots').then((r) => r.json()),
-    ]).then(([b, tr, n, rem, lots]) => {
-      setBoundaries(b.boundaries || []);
-      setTrees(tr.trees || []);
-      setNurseries(n.nurseries || []);
+      fetch('/api/boundaries').then((r) => r.json()).catch(() => ({})),
+      fetch('/api/trees').then((r) => r.json()).catch(() => ({})),
+      fetch('/api/nurseries').then((r) => r.json()).catch(() => ({})),
+      fetch('/api/reminders').then((r) => r.json()).catch(() => ({})),
+      fetch('/api/seeds/lots').then((r) => r.json()).catch(() => ({})),
+    ])
+      .then(([b, tr, n, rem, lots]) => {
+        setBoundaries(b.boundaries || []);
+        setTrees(tr.trees || []);
+        setNurseries(n.nurseries || []);
 
-      const dueSet = new Set(
-        (rem.reminders || [])
-          .filter((r) => r.state === 'DUE_NOW' || r.state === 'STARTING_SOON')
-          .map((r) => String(r.treeId))
-      );
-      setDueTreeIds(dueSet);
+        const dueSet = new Set(
+          (rem.reminders || [])
+            .filter((r) => r.state === 'DUE_NOW' || r.state === 'STARTING_SOON')
+            .map((r) => String(r.treeId))
+        );
+        setDueTreeIds(dueSet);
 
-      const cutoff60 = Date.now() - 60 * 86400000;
-      const recentSet = new Set(
-        (lots.lots || [])
-          .filter((l) => new Date(l.collectionDate).getTime() >= cutoff60)
-          .map((l) => String(l.treeId?._id || l.treeId))
-      );
-      setRecentCollectedTreeIds(recentSet);
-    });
+        const cutoff60 = Date.now() - 60 * 86400000;
+        const recentSet = new Set(
+          (lots.lots || [])
+            .filter((l) => new Date(l.collectionDate).getTime() >= cutoff60)
+            .map((l) => String(l.treeId?._id || l.treeId))
+        );
+        setRecentCollectedTreeIds(recentSet);
+      })
+      .catch(() => {});
   }, []);
 
   const visibleTrees = trees.filter((tr) => {

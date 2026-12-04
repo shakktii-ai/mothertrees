@@ -25,6 +25,8 @@ export default function SeedStockLedgerPage() {
       ]);
       if (lRes.ok) setLots((await lRes.json()).lots || []);
       if (iRes.ok) setIssues((await iRes.json()).issues || []);
+    } catch {
+      // offline fallback
     } finally {
       setLoading(false);
     }

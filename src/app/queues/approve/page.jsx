@@ -29,6 +29,8 @@ export default function DcfApproveQueuePage() {
       ]);
       if (vRes.ok) setVerifiedTrees((await vRes.json()).trees || []);
       if (aRes.ok) setApprovedTrees((await aRes.json()).trees || []);
+    } catch {
+      // offline fallback
     } finally {
       setLoading(false);
     }

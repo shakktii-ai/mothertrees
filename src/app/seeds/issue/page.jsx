@@ -22,14 +22,18 @@ export default function SeedIssuePage() {
   const [submitting, setSubmitting] = useState(false);
 
   const load = async () => {
-    const [lRes, nRes, iRes] = await Promise.all([
-      fetch('/api/seeds/lots'),
-      fetch('/api/nurseries'),
-      fetch('/api/seeds/issues'),
-    ]);
-    if (lRes.ok) setLots(((await lRes.json()).lots || []).filter((l) => l.remainingWeightKg > 0));
-    if (nRes.ok) setNurseries((await nRes.json()).nurseries || []);
-    if (iRes.ok) setIssues((await iRes.json()).issues || []);
+    try {
+      const [lRes, nRes, iRes] = await Promise.all([
+        fetch('/api/seeds/lots'),
+        fetch('/api/nurseries'),
+        fetch('/api/seeds/issues'),
+      ]);
+      if (lRes.ok) setLots(((await lRes.json()).lots || []).filter((l) => l.remainingWeightKg > 0));
+      if (nRes.ok) setNurseries((await nRes.json()).nurseries || []);
+      if (iRes.ok) setIssues((await iRes.json()).issues || []);
+    } catch {
+      // offline fallback
+    }
   };
 
   useEffect(() => {
