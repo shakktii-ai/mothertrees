@@ -33,9 +33,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    // Load cached user immediately if offline so cold-start never redirects to /login
+    // Hydrate cached user immediately so UI renders in <50ms while /api/auth/me validates in background
+    const hadCached = await restoreFromIndexedDb();
+    if (hadCached) {
+      setLoading(false);
+    }
+
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      await restoreFromIndexedDb();
       setLoading(false);
       return;
     }

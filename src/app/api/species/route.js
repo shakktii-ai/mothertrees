@@ -64,7 +64,14 @@ export async function GET(request) {
     const all = await Species.find(filter).sort({ code: 1 }).lean();
 
     if (!q) {
-      return NextResponse.json({ species: all });
+      return NextResponse.json(
+        { species: all },
+        {
+          headers: includeInactive
+            ? undefined
+            : { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600' },
+        }
+      );
     }
 
     const maxAllowedDist = q.length <= 4 ? 1 : 2;

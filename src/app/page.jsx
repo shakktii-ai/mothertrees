@@ -20,6 +20,7 @@ import StatusPill from '@/components/StatusPill';
 import SpeciesBadge from '@/components/SpeciesBadge';
 import { useAuth } from '@/components/AuthContext';
 import { useLang } from '@/i18n/LanguageContext';
+import { cacheReferenceData, getCachedReferenceData } from '@/lib/offlineQueue';
 
 const LeafletMap = dynamic(
   () =>
@@ -52,7 +53,31 @@ export default function DashboardPage() {
   const [endDate, setEndDate] = useState('');
 
   const loadDashboard = async () => {
-    setLoading(true);
+    const cacheKey = `dashboard_cache_${user?._id || 'anon'}`;
+    const hasFilters = Boolean(
+      districtFilter || rangeFilter || speciesFilter || startDate || endDate
+    );
+
+    if (!hasFilters) {
+      try {
+        const [cachedDash, cachedBounds, cachedSpecies] = await Promise.all([
+          getCachedReferenceData(cacheKey),
+          boundaries.length ? Promise.resolve(null) : getCachedReferenceData('district_boundaries'),
+          speciesList.length ? Promise.resolve(null) : getCachedReferenceData('species_master'),
+        ]);
+        if (cachedDash && !data) {
+          setData(cachedDash);
+          setMapTrees(cachedDash.mapTrees || []);
+          setNurseries(cachedDash.nurseries || []);
+          setLoading(false);
+        }
+        if (cachedBounds && !boundaries.length) setBoundaries(cachedBounds);
+        if (cachedSpecies && !speciesList.length) setSpeciesList(cachedSpecies);
+      } catch {
+        // ignore cache read error
+      }
+    }
+
     try {
       const params = new URLSearchParams();
       if (districtFilter) params.set('district', districtFilter);
@@ -62,29 +87,36 @@ export default function DashboardPage() {
       if (endDate) params.set('endDate', endDate);
       const qs = params.toString() ? `?${params.toString()}` : '';
 
-      const [dashRes, treesRes, boundRes, nurRes, spRes] = await Promise.all([
+      const [dashRes, boundRes, spRes] = await Promise.all([
         fetch(`/api/dashboard${qs}`),
-        fetch('/api/trees'),
-        fetch('/api/boundaries?level=DISTRICT'),
-        fetch('/api/nurseries'),
+        boundaries.length ? Promise.resolve(null) : fetch('/api/boundaries?level=DISTRICT'),
         speciesList.length ? Promise.resolve(null) : fetch('/api/species'),
       ]);
-      if (dashRes.ok) setData(await dashRes.json());
-      if (treesRes.ok) {
-        const td = await treesRes.json();
-        setMapTrees(td.trees || []);
+
+      if (dashRes.ok) {
+        const d = await dashRes.json();
+        if (!d.offline) {
+          setData(d);
+          setMapTrees(d.mapTrees || []);
+          setNurseries(d.nurseries || []);
+          if (!hasFilters) {
+            cacheReferenceData(cacheKey, d).catch(() => {});
+          }
+        }
       }
-      if (boundRes.ok) {
+      if (boundRes && boundRes.ok) {
         const bd = await boundRes.json();
-        setBoundaries(bd.boundaries || []);
-      }
-      if (nurRes.ok) {
-        const nd = await nurRes.json();
-        setNurseries(nd.nurseries || []);
+        if (bd.boundaries) {
+          setBoundaries(bd.boundaries);
+          cacheReferenceData('district_boundaries', bd.boundaries).catch(() => {});
+        }
       }
       if (spRes && spRes.ok) {
         const sd = await spRes.json();
-        setSpeciesList(sd.species || []);
+        if (sd.species) {
+          setSpeciesList(sd.species);
+          cacheReferenceData('species_master', sd.species).catch(() => {});
+        }
       }
     } catch {
       // Offline fallback: keep cached/existing state without crashing

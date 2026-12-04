@@ -8,6 +8,7 @@ import SpeciesBadge from '@/components/SpeciesBadge';
 import StatusPill from '@/components/StatusPill';
 import { useAuth } from '@/components/AuthContext';
 import { useLang } from '@/i18n/LanguageContext';
+import { cacheReferenceData, getCachedReferenceData } from '@/lib/offlineQueue';
 
 export default function TreesRegisterPage() {
   const { user } = useAuth();
@@ -19,14 +20,25 @@ export default function TreesRegisterPage() {
   const [status, setStatus] = useState('');
 
   const load = async () => {
-    setLoading(true);
+    if (!q && !status && trees.length === 0) {
+      const cached = await getCachedReferenceData('trees_list_cache').catch(() => null);
+      if (cached) {
+        setTrees(cached);
+        setLoading(false);
+      }
+    }
     try {
       const params = new URLSearchParams();
       if (q) params.set('q', q);
       if (status) params.set('status', status);
       const res = await fetch(`/api/trees?${params.toString()}`);
       const data = await res.json();
-      if (res.ok) setTrees(data.trees || []);
+      if (res.ok && data.trees) {
+        setTrees(data.trees);
+        if (!q && !status) {
+          cacheReferenceData('trees_list_cache', data.trees).catch(() => {});
+        }
+      }
     } catch {
       // keep cached/empty state offline
     } finally {

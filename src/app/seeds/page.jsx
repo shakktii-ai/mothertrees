@@ -6,6 +6,7 @@ import { PackageCheck, Send, AlertTriangle, ListOrdered, Trash2 } from 'lucide-r
 import AppShell from '@/components/AppShell';
 import SpeciesBadge from '@/components/SpeciesBadge';
 import { useAuth } from '@/components/AuthContext';
+import { cacheReferenceData, getCachedReferenceData } from '@/lib/offlineQueue';
 
 export default function SeedStockLedgerPage() {
   const { user, thresholds } = useAuth();
@@ -17,14 +18,26 @@ export default function SeedStockLedgerPage() {
   const [msg, setMsg] = useState('');
 
   const load = async () => {
-    setLoading(true);
+    if (lots.length === 0) {
+      const cached = await getCachedReferenceData('seeds_lots_cache').catch(() => null);
+      if (cached) {
+        setLots(cached.lots || []);
+        setIssues(cached.issues || []);
+        setLoading(false);
+      }
+    }
     try {
       const [lRes, iRes] = await Promise.all([
         fetch('/api/seeds/lots'),
         fetch('/api/seeds/issues'),
       ]);
-      if (lRes.ok) setLots((await lRes.json()).lots || []);
-      if (iRes.ok) setIssues((await iRes.json()).issues || []);
+      const nextLots = lRes.ok ? (await lRes.json()).lots || [] : lots;
+      const nextIssues = iRes.ok ? (await iRes.json()).issues || [] : issues;
+      if (lRes.ok) setLots(nextLots);
+      if (iRes.ok) setIssues(nextIssues);
+      if (lRes.ok || iRes.ok) {
+        cacheReferenceData('seeds_lots_cache', { lots: nextLots, issues: nextIssues }).catch(() => {});
+      }
     } catch {
       // offline fallback
     } finally {

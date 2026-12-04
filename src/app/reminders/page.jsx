@@ -7,6 +7,7 @@ import AppShell from '@/components/AppShell';
 import SpeciesBadge from '@/components/SpeciesBadge';
 import StatusPill from '@/components/StatusPill';
 import { useAuth } from '@/components/AuthContext';
+import { cacheReferenceData, getCachedReferenceData } from '@/lib/offlineQueue';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -18,10 +19,22 @@ export default function RemindersCalendarPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    getCachedReferenceData('reminders_cache')
+      .then((cached) => {
+        if (cached) {
+          setData(cached);
+          setLoading(false);
+        }
+      })
+      .catch(() => {});
+
     fetch('/api/reminders')
       .then((r) => r.json())
       .then((d) => {
-        if (d && !d.offline) setData(d);
+        if (d && !d.offline) {
+          setData(d);
+          cacheReferenceData('reminders_cache', d).catch(() => {});
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));

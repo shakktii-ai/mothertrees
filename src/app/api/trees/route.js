@@ -62,6 +62,7 @@ export async function GET(request) {
     const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
 
     const trees = await MotherTree.find(query)
+      .select('-comparisonTrees -approval.belowThresholdJustification')
       .populate('speciesId', 'code botanicalName englishName marathiName collectionMonths isShortViability')
       .populate('taggerId', 'name role email')
       .sort({ createdAt: -1 })

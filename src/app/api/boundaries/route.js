@@ -31,7 +31,14 @@ export async function GET(request) {
     const projection = includeGeometry ? {} : { geometry: 0 };
     const boundaries = await Boundary.find(filter, projection).sort({ level: 1, name: 1 }).lean();
 
-    return NextResponse.json({ boundaries });
+    return NextResponse.json(
+      { boundaries },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+        },
+      }
+    );
   } catch (err) {
     console.error('Boundaries GET error:', err);
     return NextResponse.json({ error: 'Failed to load boundaries.' }, { status: 500 });

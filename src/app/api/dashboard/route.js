@@ -59,14 +59,24 @@ export async function GET(request) {
 
     const [trees, lots, issues, nurseries, pendingUsersCount, thresholds] = await Promise.all([
       MotherTree.find(treeScope)
+        .select(
+          'treeCode clientTempId status assignedDistrict assignedRange assignedBeat declaredRange declaredBeat speciesId taggerId deviceGps location outsideJurisdictionFlag spacingWarningFlag originalScore.total verification createdAt updatedAt'
+        )
         .populate('speciesId', 'code botanicalName englishName marathiName collectionMonths isShortViability')
         .lean(),
       SeedLot.find(lotScope)
+        .select(
+          'lotCode treeId speciesId collectionDate outOfSeasonFlag cleanWeightKg issuedWeightKg remainingWeightKg germinationPct districtName rangeName'
+        )
         .populate('speciesId', 'code botanicalName englishName marathiName isShortViability')
         .populate('treeId', 'treeCode')
         .lean(),
-      SeedIssue.find(issueScope).populate('nurseryId', 'name code district').lean(),
-      Nursery.find(filterDistrict ? { district: filterDistrict } : {}).lean(),
+      SeedIssue.find(issueScope)
+        .select('seedLotId nurseryId districtName rangeName latestSaplingCount')
+        .lean(),
+      Nursery.find(filterDistrict ? { district: filterDistrict } : {})
+        .select('name code district range location capacitySaplings')
+        .lean(),
       ['RFO', 'ACF', 'DCF', 'ADMIN'].includes(user.role)
         ? User.countDocuments(
             user.role === 'ADMIN'
@@ -227,6 +237,39 @@ export async function GET(request) {
 
     const flags = buildNeedsAttentionFlags({ trees, lots, thresholds, now });
 
+    // Scope mapTrees cleanly in memory matching buildTreeScopeFilter
+    const uJur = user.jurisdiction || {};
+    const mapTrees = trees
+      .filter((t) => {
+        if (user.role === 'ADMIN' || user.role === 'DCF' || user.role === 'ACF') return true;
+        if (user.role === 'RFO' || user.role === 'FORESTER') {
+          return !uJur.range || t.assignedRange === uJur.range || t.declaredRange === uJur.range;
+        }
+        if (user.role === 'BEAT_GUARD') {
+          if (uJur.beat) return t.assignedBeat === uJur.beat || t.declaredBeat === uJur.beat;
+          if (uJur.range) return t.assignedRange === uJur.range || t.declaredRange === uJur.range;
+          return String(t.taggerId) === String(user._id);
+        }
+        return false;
+      })
+      .slice(0, 300)
+      .map((t) => ({
+        _id: t._id,
+        treeCode: t.treeCode,
+        status: t.status,
+        assignedDistrict: t.assignedDistrict,
+        assignedRange: t.assignedRange,
+        deviceGps: t.deviceGps,
+        location: t.location,
+        originalScore: { total: t.originalScore?.total },
+        speciesId: t.speciesId
+          ? {
+              englishName: t.speciesId.englishName,
+              marathiName: t.speciesId.marathiName,
+            }
+          : null,
+      }));
+
     return NextResponse.json({
       kpis: {
         totalTrees: trees.length,
@@ -248,6 +291,8 @@ export async function GET(request) {
       speciesSummary: Array.from(bySpeciesMap.values()),
       locationSummary: Array.from(byLocationMap.values()),
       flags,
+      mapTrees,
+      nurseries,
     });
   } catch (err) {
     console.error('Dashboard GET error:', err);

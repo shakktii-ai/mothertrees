@@ -18,44 +18,67 @@ import SeedIssue from '../models/SeedIssue.js';
 import SaplingReport from '../models/SaplingReport.js';
 import AuditEvent from '../models/AuditEvent.js';
 
-export async function ensureMasterData() {
+export async function ensureMasterData(force = false) {
+  if (!force && global._masterDataEnsured) {
+    return;
+  }
+
   await connectDB();
 
-  // 1. State + 36 District boundaries (idempotent upsert)
-  await Boundary.updateOne(
-    { code: MAHARASHTRA_STATE_BOUNDARY.code },
-    { $setOnInsert: MAHARASHTRA_STATE_BOUNDARY },
-    { upsert: true }
-  );
+  if (!force) {
+    const [boundaryCount, speciesCount, adminExists, thresholdExists] = await Promise.all([
+      Boundary.estimatedDocumentCount(),
+      Species.estimatedDocumentCount(),
+      User.exists({ email: 'admin@gmail.com' }),
+      ThresholdConfig.exists({ scope: 'STATE_DEFAULT', districtName: '' }),
+    ]);
 
-  for (const d of MAHARASHTRA_DISTRICTS_36) {
-    await Boundary.updateOne(
-      { code: d.code },
-      {
-        $setOnInsert: {
-          level: d.level,
-          code: d.code,
-          name: d.name,
-          nameMr: d.nameMr,
-          parentCode: d.parentCode,
-          districtName: d.districtName,
-          rangeName: d.rangeName,
-          geometry: d.geometry,
-          isSample: false,
-        },
+    if (boundaryCount >= 37 && speciesCount >= 100 && adminExists && thresholdExists) {
+      global._masterDataEnsured = true;
+      return;
+    }
+  }
+
+  // 1. State + 36 District boundaries in a single bulkWrite roundtrip
+  const boundaryOps = [
+    {
+      updateOne: {
+        filter: { code: MAHARASHTRA_STATE_BOUNDARY.code },
+        update: { $setOnInsert: MAHARASHTRA_STATE_BOUNDARY },
+        upsert: true,
       },
-      { upsert: true }
-    );
-  }
+    },
+    ...MAHARASHTRA_DISTRICTS_36.map((d) => ({
+      updateOne: {
+        filter: { code: d.code },
+        update: {
+          $setOnInsert: {
+            level: d.level,
+            code: d.code,
+            name: d.name,
+            nameMr: d.nameMr,
+            parentCode: d.parentCode,
+            districtName: d.districtName,
+            rangeName: d.rangeName,
+            geometry: d.geometry,
+            isSample: false,
+          },
+        },
+        upsert: true,
+      },
+    })),
+  ];
+  await Boundary.bulkWrite(boundaryOps, { ordered: false });
 
-  // 2. 100 Maharashtra species
-  for (const sp of MAHARASHTRA_SPECIES_100) {
-    await Species.updateOne(
-      { code: sp.code },
-      { $setOnInsert: { ...sp, isActive: true, isSample: false } },
-      { upsert: true }
-    );
-  }
+  // 2. 100 Maharashtra species in a single bulkWrite roundtrip
+  const speciesOps = MAHARASHTRA_SPECIES_100.map((sp) => ({
+    updateOne: {
+      filter: { code: sp.code },
+      update: { $setOnInsert: { ...sp, isActive: true, isSample: false } },
+      upsert: true,
+    },
+  }));
+  await Species.bulkWrite(speciesOps, { ordered: false });
 
   // 3. Default state thresholds
   await ThresholdConfig.updateOne(
@@ -64,8 +87,8 @@ export async function ensureMasterData() {
     { upsert: true }
   );
 
-  // 4. Ensure default Admin accounts exist (including admin@gmail.com / admin123)
-  const adminPrimary = await User.findOne({ email: 'admin@gmail.com' });
+  // 4. Ensure default Admin account exists (admin@gmail.com / admin123)
+  const adminPrimary = await User.findOne({ email: 'admin@gmail.com' }).select('_id').lean();
   if (!adminPrimary) {
     const passwordHash = await hashPassword('admin123');
     await User.create({
@@ -80,6 +103,8 @@ export async function ensureMasterData() {
       isSample: false,
     });
   }
+
+  global._masterDataEnsured = true;
 }
 
 export async function seedFullDemoData() {
